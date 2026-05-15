@@ -1,5 +1,0 @@
-
-1. Os LED's são active low pois isso evita oscilação no seu brilho, uma vez que estar ativo apenas quando a corrente é nula  força uma binarização que não existiria no caso de ativo em alto.
-2. usei a função gpio_pin_set_dt para setar o LED que eu queria em 1, e o restante em 0.
-3. A device tree é uma forma de deixar a pinagem utilizada em função do modelo da placa utilizada, ou seja, ao invés de no código colocar o pino que será utilizado, o que deixaria o código limitado a apenas um modelo de placa, utilizamos um nome e ai o desenvolvedor vincula esse nome à pinagem adequada para a sua placa posteriormente.
-4. As abstrações feitas são utilizar os Aliases para os LED's ao invés de especificar os pinos, a também assumir que dado o tempo especificado, a máquina de estados irá manipular os módulos e realizar as operações correntamente mesmo sem a pinagem definida.
