@@ -1,87 +1,43 @@
-#include <zephyr/kernel.h>
-#include <zephyr/device.h>
-#include <zephyr/drivers/uart.h>
-#include <zephyr/sys/printk.h>
-#include <pwm_z42.h>
-#include <stdio.h>
-#define PERC_VERMELHO 70
-#define PERC_VERDE    30
+// SIM_SCGC5 -> habilita os clocks
+#define SIM_SCGC5      (*(volatile unsigned int *)0x40048038)
 
-#define TPM_MODULE 1000
+// PORTB_PCR19 -> controle do pino PTB19
+#define PORTB_PCR19    (*(volatile unsigned int *)0x4004A04C)
 
-static const struct device *uart =
-    DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+// GPIOB_PDDR -> direção do pino
+#define GPIOB_PDDR     (*(volatile unsigned int *)0x400FF054)
 
-static int ler_intensidade(void) // função para ler o input do usuário corretamente
+// GPIOB_PTOR -> inverte saída
+#define GPIOB_PTOR     (*(volatile unsigned int *)0x400FF04C)
+
+void wait(int n)
 {
-    char buf[4];
-    int i = 0;
-    unsigned char c;
+    volatile int i;
+    volatile int j;
 
-    printk("Digite intensidade (0-100) e ENTER:\n");
-
-    while (1) {
-
-        /* espera byte chegar */
-        while (uart_poll_in(uart, &c) != 0) {
-            k_msleep(10);
-        }
-
-        /* ENTER */
-        if (c == '\r' || c == '\n') {
-            if (i == 0) continue; // ignora ENTER vazio
-            buf[i] = '\0';
-            break;
-        }
-
-        /* aceita só números */
-        if (c >= '0' && c <= '9' && i < (int)sizeof(buf) - 1) {
-            buf[i++] = c;
-            printk("%c", c); // eco no terminal (IMPORTANTE p/ debug)
+    for(i = 0; i < n; i++)
+    {
+        for(j = 0; j < 7000; j++)
+        {
         }
     }
-
-    printk("\n");
-
-    return atoi(buf);
 }
 
 int main(void)
 {
-    uint16_t duty_vermelho;
-    uint16_t duty_verde;
+    // habilita clock PORTB
+    SIM_SCGC5 |= (1 << 10);
 
-    if (!device_is_ready(uart)) {
-        printk("UART nao inicializada!\n");
-        return 0;
-    }
+    // PTB19 como GPIO
+    PORTB_PCR19 = (1 << 8);
 
-    pwm_tpm_Init(TPM2, TPM_PLLFLL, TPM_MODULE, TPM_CLK, PS_128, EDGE_PWM);
+    // PTB19 como saída
+    GPIOB_PDDR |= (1 << 19);
 
-    pwm_tpm_Ch_Init(TPM2, 0, TPM_PWM_H, GPIOB, 18); // vermelho
-    pwm_tpm_Ch_Init(TPM2, 1, TPM_PWM_H, GPIOB, 19); // verde
+    while(1)
+    {
+        GPIOB_PTOR = (1 << 19);
 
-    //primeira inicialização
-    int intensidade = 50; // brilho inicial 50%
-    duty_vermelho = (TPM_MODULE * (100 - (intensidade * PERC_VERMELHO / 100))) / 100; // lógica inversa do LED
-    duty_verde    = (TPM_MODULE * (100 - (intensidade * PERC_VERDE / 100))) / 100;
-
-    pwm_tpm_CnV(TPM2, 0, duty_vermelho);
-    pwm_tpm_CnV(TPM2, 1, duty_verde);
-    while (1) {
-
-        intensidade = ler_intensidade(); // joga para a função ler intensidade e retorna o valor da intensidade
-
-        if (intensidade < 0) intensidade = 0;
-        if (intensidade > 100) intensidade = 100;
-
-        // intensidade = 0 (LED apagado) ... 100 (LED máximo)
-        duty_vermelho = (TPM_MODULE * (100 - (intensidade * PERC_VERMELHO / 100))) / 100;
-        duty_verde    = (TPM_MODULE * (100 - (intensidade * PERC_VERDE / 100))) / 100;
-
-        pwm_tpm_CnV(TPM2, 0, duty_vermelho);
-        pwm_tpm_CnV(TPM2, 1, duty_verde);
-
-        printk(" -> OK: %d%%\n\n", intensidade);
+        wait(1000);
     }
 }
